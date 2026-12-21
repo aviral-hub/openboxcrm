@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Openbox CRM</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            obsidian: '#0B0D10',
+            surface: '#14171D',
+            lime: '#C5FF00'
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="bg-obsidian text-gray-100 min-h-screen font-sans">
+
+  <div class="max-w-5xl mx-auto px-4 py-10">
+    <!-- Header -->
+    <header class="flex items-center justify-between mb-8 border-b border-gray-800 pb-4">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-lime text-obsidian font-black flex items-center justify-center">OB</div>
+        <div>
+          <h1 class="text-xl font-bold tracking-tight">Openbox CRM</h1>
+          <p id="subHeader" class="text-xs text-gray-400">Multi-tenant Sheet-powered CRM</p>
+        </div>
+      </div>
+      <div id="headerActions" class="flex items-center gap-3"></div>
+    </header>
+
+    <div id="banner" class="hidden mb-6 p-4 rounded-lg border text-sm"></div>
+
+    <!-- AUTH VIEW -->
+    <section id="authView" class="max-w-md mx-auto bg-surface border border-gray-800 rounded-2xl p-6">
+      <!-- Tabs -->
+      <div class="grid grid-cols-3 gap-1 bg-obsidian p-1 rounded-xl mb-6 text-xs font-semibold">
+        <button id="tabLogin" onclick="switchAuthTab('login')" class="py-2 rounded-lg bg-lime text-obsidian">Login</button>
+        <button id="tabCreate" onclick="switchAuthTab('create')" class="py-2 rounded-lg text-gray-400 hover:text-white">Create Org</button>
+        <button id="tabJoin" onclick="switchAuthTab('join')" class="py-2 rounded-lg text-gray-400 hover:text-white">Register</button>
+      </div>
+
+      <!-- Login Form -->
+      <form id="loginForm" class="space-y-3">
+        <input name="orgSlug" id="loginOrgSlug" placeholder="Org Slug (optional)" class="w-full bg-obsidian border border-gray-700 rounded-lg px-3 py-2.5 text-sm focus:border-lime focus:outline-none" />
+        <input name="email" type="email" required placeholder="Email Address" class="w-full bg-obsidian border border-gray-700 rounded-lg px-3 py-2.5 text-sm focus:border-lime focus:outline-none" />
+        <input name="password" type="password" required placeholder="Password" class="w-full bg-obsidian border border-gray-700 rounded-lg px-3 py-2.5 text-sm focus:border-lime focus:outline-none" />
+        <button type="submit" class="w-full bg-lime text-obsidian font-semibold py-2.5 rounded-lg hover:opacity-90 transition">Sign In</button>
+      </form>
+
+      <!-- Create Org Form -->
+      <form id="createOrgForm" class="hidden space-y-3">
+        <input name="orgName" required placeholder="Organization Name (e.g. Acme Labs)" class="w-full bg-obsidian border border-gray-700 rounded-lg px-3 py-2.5 text-sm focus:border-lime focus:outline-none" />
+        <input name="adminName" required placeholder="Your Full Name" class="w-full bg-obsidian border border-gray-700 rounded-lg px-3 py-2.5 text-sm focus:border-lime focus:outline-none" />
+        <input name="adminEmail" type="email" required placeholder="Admin Email" class="w-full bg-obsidian border border-gray-700 rounded-lg px-3 py-2.5 text-sm focus:border-lime focus:outline-none" />
+        <input name="password" type="password" required placeholder="Create Password" class="w-full bg-obsidian border border-gray-700 rounded-lg px-3 py-2.5 text-sm focus:border-lime focus:outline-none" />
+        <input name="phone" placeholder="WhatsApp Number (optional)" class="w-full bg-obsidian border border-gray-700 rounded-lg px-3 py-2.5 text-sm focus:border-lime focus:outline-none" />
+        <button type="submit" class="w-full bg-lime text-obsidian font-semibold py-2.5 rounded-lg hover:opacity-90 transition">Create CRM & Sheet</button>
+      </form>
+
+      <!-- Register / Accept Invite Form -->
+      <form id="joinForm" class="hidden space-y-3">
+        <input name="orgSlug" id="joinOrgSlug" required placeholder="Org Slug (from invite link)" class="w-full bg-obsidian border border-gray-700 rounded-lg px-3 py-2.5 text-sm focus:border-lime focus:outline-none" />
+        <input name="name" required placeholder="Your Full Name" class="w-full bg-obsidian border border-gray-700 rounded-lg px-3 py-2.5 text-sm focus:border-lime focus:outline-none" />
+        <input name="email" id="joinEmail" type="email" required placeholder="Email Address" class="w-full bg-obsidian border border-gray-700 rounded-lg px-3 py-2.5 text-sm focus:border-lime focus:outline-none" />
+        <input name="password" type="password" required placeholder="Set Password" class="w-full bg-obsidian border border-gray-700 rounded-lg px-3 py-2.5 text-sm focus:border-lime focus:outline-none" />
+        <input name="phone" placeholder="WhatsApp Number (optional)" class="w-full bg-obsidian border border-gray-700 rounded-lg px-3 py-2.5 text-sm focus:border-lime focus:outline-none" />
+        <button type="submit" class="w-full bg-lime text-obsidian font-semibold py-2.5 rounded-lg hover:opacity-90 transition">Register & Join CRM</button>
+      </form>
+    </section>
+
+    <!-- DASHBOARD VIEW -->
+    <section id="crmView" class="hidden space-y-6">
+      <!-- Shareable Link Bar -->
+      <div class="bg-surface border border-gray-800 rounded-xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <p class="text-xs text-gray-400 uppercase tracking-wider">Dedicated Organization Link</p>
+          <a id="orgLinkDisplay" href="#" class="text-lime text-sm font-mono break-all hover:underline"></a>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="copyText(document.getElementById('orgLinkDisplay').textContent, 'Org link copied!')" class="px-3 py-1.5 text-xs border border-gray-700 rounded-lg hover:border-lime">Copy Link</button>
+          <a id="sheetLinkBtn" href="#" target="_blank" class="px-3 py-1.5 text-xs bg-lime text-obsidian font-semibold rounded-lg">Open Google Sheet</a>
+        </div>
+      </div>
+
+      <!-- KPIs -->
+      <div class="grid grid-cols-3 gap-4">
+        <div class="bg-surface border border-gray-800 rounded-xl p-4">
+          <p class="text-xs text-gray-400">Leads</p>
+          <p id="kpiLeads" class="text-2xl font-bold text-lime">0</p>
+        </div>
+        <div class="bg-surface border border-gray-800 rounded-xl p-4">
+          <p class="text-xs text-gray-400">Tasks</p>
+          <p id="kpiTasks" class="text-2xl font-bold">0</p>
+        </div>
+        <div class="bg-surface border border-gray-800 rounded-xl p-4">
+          <p class="text-xs text-gray-400">Team Members</p>
+          <p id="kpiUsers" class="text-2xl font-bold">0</p>
+        </div>
+      </div>
+
+      <!-- Invite Team Member -->
+      <div class="bg-surface border border-gray-800 rounded-xl p-5">
+        <h3 class="font-semibold mb-3">Invite People to <span id="inviteOrgName" class="text-lime"></span></h3>
+        <form id="inviteForm" class="flex flex-col md:flex-row gap-3">
+          <input name="email" type="email" required placeholder="teammate@example.com" class="flex-1 bg-obsidian border border-gray-700 rounded-lg px-3 py-2 text-sm focus:border-lime focus:outline-none" />
+          <select name="role" class="bg-obsidian border border-gray-700 rounded-lg px-3 py-2 text-sm focus:border-lime focus:outline-none">
+            <option value="Member">Member</option>
+            <option value="Admin">Admin</option>
+          </select>
+          <button type="submit" class="bg-lime text-obsidian font-semibold px-5 py-2 rounded-lg text-sm">Send Invite</button>
+        </form>
+        <div id="inviteLinkBox" class="hidden mt-3 p-3 bg-obsidian border border-lime/30 rounded-lg text-xs flex items-center justify-between gap-2">
+          <span id="inviteLinkText" class="font-mono text-lime break-all"></span>
+          <button onclick="copyText(document.getElementById('inviteLinkText').textContent, 'Invite link copied!')" class="px-2 py-1 border border-gray-700 rounded hover:border-lime shrink-0">Copy</button>
+        </div>
+      </div>
+
+      <!-- Leads & Tasks Forms -->
+      <div class="grid md:grid-cols-2 gap-6">
+        <div class="bg-surface border border-gray-800 rounded-xl p-5">
+          <h3 class="font-semibold mb-3">Add Lead</h3>
+          <form id="addLeadForm" class="space-y-3">
+            <input name="name" required placeholder="Lead Name" class="w-full bg-obsidian border border-gray-700 rounded-lg px-3 py-2 text-sm focus:border-lime focus:outline-none" />
+            <input name="email" type="email" placeholder="Email" class="w-full bg-obsidian border border-gray-700 rounded-lg px-3 py-2 text-sm focus:border-lime focus:outline-none" />
+            <input name="phone" placeholder="Phone / WhatsApp" class="w-full bg-obsidian border border-gray-700 rounded-lg px-3 py-2 text-sm focus:border-lime focus:outline-none" />
+            <button type="submit" class="w-full bg-lime text-obsidian font-semibold py-2 rounded-lg text-sm">Save Lead</button>
+          </form>
+        </div>
+
+        <div class="bg-surface border border-gray-800 rounded-xl p-5">
+          <h3 class="font-semibold mb-3">Add Task</h3>
+          <form id="addTaskForm" class="space-y-3">
+            <input name="title" required placeholder="Task Title" class="w-full bg-obsidian border border-gray-700 rounded-lg px-3 py-2 text-sm focus:border-lime focus:outline-none" />
+            <input name="assignee" placeholder="Assignee Email" class="w-full bg-obsidian border border-gray-700 rounded-lg px-3 py-2 text-sm focus:border-lime focus:outline-none" />
+            <input name="dueDate" type="date" class="w-full bg-obsidian border border-gray-700 rounded-lg px-3 py-2 text-sm focus:border-lime focus:outline-none" />
+            <button type="submit" class="w-full bg-lime text-obsidian font-semibold py-2 rounded-lg text-sm">Save Task</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Tables -->
+      <div class="bg-surface border border-gray-800 rounded-xl p-5 overflow-x-auto">
+        <h3 class="font-semibold mb-3">Team Members</h3>
+        <table class="w-full text-left text-sm">
+          <thead class="text-xs text-gray-400 border-b border-gray-800">
+            <tr><th class="py-2">Name</th><th>Email</th><th>Role</th><th>Status</th></tr>
+          </thead>
+          <tbody id="usersTableBody" class="divide-y divide-gray-800"></tbody>
+        </table>
+      </div>
+
+      <div class="bg-surface border border-gray-800 rounded-xl p-5 overflow-x-auto">
+        <h3 class="font-semibold mb-3">Leads Pipeline</h3>
+        <table class="w-full text-left text-sm">
+          <thead class="text-xs text-gray-400 border-b border-gray-800">
+            <tr><th class="py-2">ID</th><th>Name</th><th>Email</th><th>Phone</th><th>Stage</th></tr>
+          </thead>
+          <tbody id="leadsTableBody" class="divide-y divide-gray-800"></tbody>
+        </table>
+      </div>
+
+      <div class="bg-surface border border-gray-800 rounded-xl p-5 overflow-x-auto">
+        <h3 class="font-semibold mb-3">Tasks</h3>
+        <table class="w-full text-left text-sm">
+          <thead class="text-xs text-gray-400 border-b border-gray-800">
+            <tr><th class="py-2">ID</th><th>Title</th><th>Assignee</th><th>Due Date</th><th>Status</th></tr>
+          </thead>
+          <tbody id="tasksTableBody" class="divide-y divide-gray-800"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const API_URL = 'https://script.google.com/macros/s/AKfycbzt4sf8Al4zNraIW6vuR5Ij2byi_y22nJoEFTj46w8CeNeVyumiodXDGroKQAYBldZddw/exec';
+
+    const params = new URLSearchParams(window.location.search);
+    const urlOrg = params.get('org');
+    const urlInvite = params.get('invite');
+
+    let activeSession = JSON.parse(localStorage.getItem('openbox_crm_session') || 'null');
+
+    function showBanner(msg, isError = false) {
+      const b = document.getElementById('banner');
+      b.textContent = msg;
+      b.className = `mb-6 p-4 rounded-lg border text-sm ${
+        isError ? 'bg-red-950/50 border-red-700 text-red-200' : 'bg-lime/10 border-lime/40 text-lime'
+      }`;
+      b.classList.remove('hidden');
+    }
+
+    function copyText(text, msg) {
+      navigator.clipboard.writeText(text);
+      showBanner(msg);
+    }
+
+    function switchAuthTab(tab) {
+      ['login', 'create', 'join'].forEach(t => {
+        const btn = document.getElementById('tab' + t.charAt(0).toUpperCase() + t.slice(1));
+        const form = document.getElementById(t === 'create' ? 'createOrgForm' : t + 'Form');
+        if (t === tab) {
+          btn.className = 'py-2 rounded-lg bg-lime text-obsidian';
+          form.classList.remove('hidden');
+        } else {
+          btn.className = 'py-2 rounded-lg text-gray-400 hover:text-white';
+          form.classList.add('hidden');
+        }
+      });
+    }
+
+    async function apiPost(payload) {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      return res.json();
+    }
+
+    function logout() {
+      localStorage.removeItem('openbox_crm_session');
+      activeSession = null;
+      window.location.search = urlOrg ? `?org=${encodeURIComponent(urlOrg)}` : '';
+    }
+
+    async function loadOrg(slug) {
+      showBanner('Loading organization CRM...');
+      try {
+        const res = await fetch(`${API_URL}?action=bootstrap&org=${encodeURIComponent(slug)}`);
+        const data = await res.json();
+        if (!data.ok) return showBanner(data.error, true);
+
+        document.getElementById('banner').classList.add('hidden');
+        document.getElementById('authView').classList.add('hidden');
+        document.getElementById('crmView').classList.remove('hidden');
+
+        document.getElementById('subHeader').textContent = data.org.orgName;
+        document.getElementById('inviteOrgName').textContent = data.org.orgName;
+
+        const shareUrl = `${window.location.origin}${window.location.pathname}?org=${data.org.orgSlug}`;
+        const linkEl = document.getElementById('orgLinkDisplay');
+        linkEl.textContent = shareUrl;
+        linkEl.href = shareUrl;
+        document.getElementById('sheetLinkBtn').href = data.org.sheetUrl;
+
+        document.getElementById('kpiLeads').textContent = data.leads.length;
+        document.getElementById('kpiTasks').textContent = data.tasks.length;
+        document.getElementById('kpiUsers').textContent = data.users.length;
+
+        document.getElementById('usersTableBody').innerHTML = data.users.map(u => `
+          <tr>
+            <td class="py-2 font-medium">${u.Name || 'Pending'}</td>
+            <td>${u.Email || ''}</td>
+            <td>${u.Role || 'Member'}</td>
+            <td><span class="px-2 py-0.5 rounded text-xs ${u.Status === 'Active' ? 'bg-lime/10 text-lime' : 'bg-gray-800 text-gray-300'}">${u.Status || ''}</span></td>
+          </tr>
+        `).join('');
+
+        document.getElementById('leadsTableBody').innerHTML = data.leads.map(l => `
+          <tr>
+            <td class="py-2 text-gray-400">${l.ID || ''}</td>
+            <td class="font-medium">${l.Name || ''}</td>
+            <td>${l.Email || ''}</td>
+            <td>${l.Phone || ''}</td>
+            <td><span class="px-2 py-0.5 rounded bg-lime/10 text-lime text-xs">${l.Stage || 'New'}</span></td>
+          </tr>
+        `).join('') || '<tr><td colspan="5" class="py-4 text-gray-500">No leads yet.</td></tr>';
+
+        document.getElementById('tasksTableBody').innerHTML = data.tasks.map(t => `
+          <tr>
+            <td class="py-2 text-gray-400">${t.ID || ''}</td>
+            <td class="font-medium">${t.Title || ''}</td>
+            <td>${t.Assignee || ''}</td>
+            <td>${t.DueDate || ''}</td>
+            <td>${t.Status || 'Open'}</td>
+          </tr>
+        `).join('') || '<tr><td colspan="5" class="py-4 text-gray-500">No tasks yet.</td></tr>';
+
+        document.getElementById('headerActions').innerHTML = `
+          <span class="text-xs text-gray-400">${activeSession ? activeSession.email : ''}</span>
+          <button onclick="logout()" class="text-xs border border-gray-700 px-3 py-1.5 rounded-lg hover:border-lime">Logout</button>
+        `;
+      } catch (err) {
+        showBanner('Connection error: ' + err.message, true);
+      }
+    }
+
+    document.getElementById('createOrgForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      showBanner('Creating organization & Google Sheet database...');
+      const data = await apiPost({
+        action: 'create_org',
+        orgName: fd.get('orgName'),
+        adminName: fd.get('adminName'),
+        adminEmail: fd.get('adminEmail'),
+        password: fd.get('password'),
+        phone: fd.get('phone')
+      });
+      if (!data.ok) return showBanner(data.error, true);
+      activeSession = { orgSlug: data.orgSlug, email: data.user.email, role: 'Admin' };
+      localStorage.setItem('openbox_crm_session', JSON.stringify(activeSession));
+      window.location.search = `?org=${encodeURIComponent(data.orgSlug)}`;
+    });
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      showBanner('Signing in...');
+      const data = await apiPost({
+        action: 'login',
+        email: fd.get('email'),
+        password: fd.get('password'),
+        orgSlug: fd.get('orgSlug')
+      });
+      if (!data.ok) return showBanner(data.error, true);
+      activeSession = { orgSlug: data.org.orgSlug, email: data.user.email, role: data.user.role };
+      localStorage.setItem('openbox_crm_session', JSON.stringify(activeSession));
+      window.location.search = `?org=${encodeURIComponent(data.org.orgSlug)}`;
+    });
+
+    document.getElementById('joinForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      showBanner('Registering your account...');
+      const data = await apiPost({
+        action: 'register_member',
+        orgSlug: fd.get('orgSlug'),
+        name: fd.get('name'),
+        email: fd.get('email'),
+        password: fd.get('password'),
+        phone: fd.get('phone')
+      });
+      if (!data.ok) return showBanner(data.error, true);
+      activeSession = { orgSlug: data.org.orgSlug, email: data.user.email, role: data.user.role };
+      localStorage.setItem('openbox_crm_session', JSON.stringify(activeSession));
+      window.location.search = `?org=${encodeURIComponent(data.org.orgSlug)}`;
+    });
+
+    document.getElementById('inviteForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const slug = (activeSession && activeSession.orgSlug) || urlOrg;
+      const data = await apiPost({
+        action: 'invite_user',
+        orgSlug: slug,
+        email: fd.get('email'),
+        role: fd.get('role'),
+        invitedBy: activeSession ? activeSession.email : 'Admin'
+      });
+      if (!data.ok) return showBanner(data.error, true);
+      const inviteUrl = `${window.location.origin}${window.location.pathname}?org=${encodeURIComponent(slug)}&invite=${encodeURIComponent(data.invitedEmail)}`;
+      document.getElementById('inviteLinkText').textContent = inviteUrl;
+      document.getElementById('inviteLinkBox').classList.remove('hidden');
+      e.target.reset();
+      loadOrg(slug);
+    });
+
+    document.getElementById('addLeadForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const slug = (activeSession && activeSession.orgSlug) || urlOrg;
+      const data = await apiPost({
+        action: 'add_lead',
+        orgSlug: slug,
+        name: fd.get('name'),
+        email: fd.get('email'),
+        phone: fd.get('phone')
+      });
+      if (!data.ok) return showBanner(data.error, true);
+      e.target.reset();
+      loadOrg(slug);
+    });
+
+    document.getElementById('addTaskForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const slug = (activeSession && activeSession.orgSlug) || urlOrg;
+      const data = await apiPost({
+        action: 'add_task',
+        orgSlug: slug,
+        title: fd.get('title'),
+        assignee: fd.get('assignee'),
+        dueDate: fd.get('dueDate')
+      });
+      if (!data.ok) return showBanner(data.error, true);
+      e.target.reset();
+      loadOrg(slug);
+    });
+
+    // Init routing
+    if (urlOrg) {
+      document.getElementById('loginOrgSlug').value = urlOrg;
+      document.getElementById('joinOrgSlug').value = urlOrg;
+    }
+    if (urlInvite) {
+      document.getElementById('joinEmail').value = urlInvite;
+      switchAuthTab('join');
+    }
+    if (activeSession && (!urlOrg || activeSession.orgSlug === urlOrg)) {
+      loadOrg(activeSession.orgSlug);
+    }
+  </script>
+</body>
+</html>
