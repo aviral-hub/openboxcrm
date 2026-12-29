@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BiteFlow POS v2.0 — Restaurant OS</title>
+  <style>
+    :root {
+      --bg: #090d16;
+      --surface: #111827;
+      --surface-2: #1a2335;
+      --border: #263145;
+      --text: #f3f4f6;
+      --muted: #94a3b8;
+      --lime: #C5FF00;
+      --cyan: #38bdf8;
+      --danger: #f43f5e;
+      --warn: #f59e0b;
+      --green: #22c55e;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+
+    /* Header */
+    header {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+      padding: 10px 20px; background: var(--surface); border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 20;
+    }
+    .brand { font-weight: 800; font-size: 1.15rem; display: flex; align-items: center; gap: 8px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 10px var(--lime); }
+    .nav-tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+    .tab-btn {
+      background: transparent; color: var(--muted); border: 1px solid transparent;
+      padding: 7px 12px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.82rem;
+    }
+    .tab-btn.active { background: var(--surface-2); color: var(--lime); border-color: var(--border); }
+    .sync-status { font-size: 0.76rem; color: var(--muted); }
+
+    /* Layout */
+    main { flex: 1; padding: 16px 20px; max-width: 1460px; width: 100%; margin: 0 auto; }
+    .view { display: none; }
+    .view.active { display: block; }
+
+    /* POS Layout */
+    .pos-grid { display: grid; grid-template-columns: 1fr 390px; gap: 18px; }
+    @media (max-width: 960px) { .pos-grid { grid-template-columns: 1fr; } }
+
+    .toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; align-items: center; }
+    .search-input { max-width: 240px; }
+    .cat-bar { display: flex; gap: 6px; flex-wrap: wrap; }
+    .cat-btn {
+      padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text); cursor: pointer; font-size: 0.8rem;
+    }
+    .cat-btn.active { background: var(--lime); color: #090d16; font-weight: 700; border-color: var(--lime); }
+
+    .menu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 12px; }
+    .menu-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      padding: 13px; cursor: pointer; transition: transform 0.12s, border-color 0.12s;
+      display: flex; flex-direction: column; justify-content: space-between; min-height: 118px;
+    }
+    .menu-card:hover { border-color: var(--cyan); transform: translateY(-2px); }
+    .menu-card.disabled { opacity: 0.45; cursor: not-allowed; }
+    .menu-card.low-stock { border-color: var(--warn); }
+    .veg-dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; }
+    .veg { background: var(--green); }
+    .nonveg { background: var(--danger); }
+    .menu-title { font-weight: 700; font-size: 0.9rem; margin-bottom: 6px; line-height: 1.25; }
+    .menu-meta { display: flex; justify-content: space-between; align-items: center; }
+    .price { color: var(--lime); font-weight: 800; font-size: 0.95rem; }
+    .pill { font-size: 0.7rem; padding: 2px 6px; border-radius: 6px; background: var(--surface-2); color: var(--muted); }
+    .pill.low { background: rgba(245,158,11,0.2); color: var(--warn); }
+    .pill.ok { background: rgba(34,197,94,0.18); color: var(--green); }
+
+    /* Cart */
+    .cart-panel {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 15px; display: flex; flex-direction: column; gap: 10px; position: sticky; top: 72px; height: fit-content;
+    }
+    .row { display: flex; gap: 8px; }
+    select, input, textarea {
+      width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text); font-size: 0.84rem;
+    }
+    .cart-items { max-height: 250px; overflow-y: auto; display: flex; flex-direction: column; gap: 7px; }
+    .cart-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 10px; background: var(--bg); border-radius: 8px; font-size: 0.84rem;
+    }
+    .qty-controls { display: flex; align-items: center; gap: 6px; }
+    .qty-btn {
+      width: 24px; height: 24px; border-radius: 6px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); cursor: pointer; font-weight: 700;
+    }
+    .totals { border-top: 1px solid var(--border); padding-top: 10px; font-size: 0.85rem; display: flex; flex-direction: column; gap: 4px; }
+    .totals .grand { font-size: 1.15rem; font-weight: 800; color: var(--lime); display: flex; justify-content: space-between; margin-top: 4px; }
+    .split-info { font-size: 0.78rem; color: var(--cyan); text-align: right; }
+
+    .btn-primary {
+      width: 100%; padding: 11px; border-radius: 10px; border: none;
+      background: var(--lime); color: #090d16; font-weight: 800; font-size: 0.92rem; cursor: pointer;
+    }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-secondary {
+      padding: 7px 11px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); font-weight: 600; font-size: 0.78rem; cursor: pointer;
+    }
+    .btn-cyan {
+      padding: 6px 10px; border-radius: 6px; border: none; background: var(--cyan);
+      color: #090d16; font-weight: 700; font-size: 0.76rem; cursor: pointer;
+    }
+
+    /* KDS & Tokens */
+    .filter-row { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+    .kot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(275px, 1fr)); gap: 12px; }
+    .kot-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 9px; }
+    .badge { padding: 3px 8px; border-radius: 6px; font-size: 0.7rem; font-weight: 800; }
+    .badge.PENDING { background: rgba(245,158,11,0.2); color: var(--warn); }
+    .badge.PREPARING { background: rgba(56,189,248,0.2); color: var(--cyan); }
+    .badge.READY { background: rgba(197,255,0,0.2); color: var(--lime); }
+    .badge.COMPLETED { background: rgba(148,163,184,0.2); color: var(--muted); }
+
+    .token-board { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .token-col { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; min-height: 360px; }
+    .token-list { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 14px; }
+    .token-chip { font-size: 1.6rem; font-weight: 900; padding: 14px 24px; border-radius: 12px; background: var(--bg); border: 2px solid var(--border); }
+
+    /* Tables & KPIs */
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 15px; }
+    .kpi-label { color: var(--muted); font-size: 0.78rem; margin-bottom: 5px; }
+    .kpi-val { font-size: 1.55rem; font-weight: 800; color: var(--cyan); }
+    .split-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-bottom: 18px; }
+    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+    table { width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 12px; overflow: hidden; }
+    th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); font-size: 0.83rem; }
+    th { color: var(--muted); background: var(--surface-2); font-weight: 600; }
+    .section-title { font-size: 0.92rem; color: var(--muted); margin-bottom: 10px; font-weight: 700; }
+    .table-wrap { overflow-x: auto; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand"><span class="dot"></span>BiteFlow <span style="color:var(--lime)">POS</span></div>
+  <nav class="nav-tabs">
+    <button class="tab-btn active" onclick="switchTab('pos', this)">Billing</button>
+    <button class="tab-btn" onclick="switchTab('kds', this)">KDS &amp; Online</button>
+    <button class="tab-btn" onclick="switchTab('tokens', this)">Token Screen</button>
+    <button class="tab-btn" onclick="switchTab('inventory', this)">Menu &amp; Stock</button>
+    <button class="tab-btn" onclick="switchTab('reports', this)">Reports &amp; CRM</button>
+  </nav>
+  <div class="sync-status" id="syncStatus">Connecting...</div>
+</header>
+
+<main>
+  <!-- 1. BILLING / POS -->
+  <section id="view-pos" class="view active">
+    <div class="pos-grid">
+      <div>
+        <div class="toolbar">
+          <input class="search-input" id="menuSearch" placeholder="Search menu items..." oninput="renderMenu()" />
+          <div class="cat-bar" id="catBar"></div>
+        </div>
+        <div class="menu-grid" id="menuGrid"></div>
+      </div>
+
+      <aside class="cart-panel">
+        <div class="row">
+          <select id="orderType">
+            <option value="DINE_IN">Dine-In</option>
+            <option value="TAKEAWAY">Takeaway</option>
+            <option value="ZOMATO">Zomato</option>
+            <option value="SWIGGY">Swiggy</option>
+            <option value="DIRECT_WEB">Direct Website</option>
+          </select>
+          <input id="tableNo" placeholder="Table / Ref" value="T1" />
+        </div>
+        <div class="row">
+          <input id="custPhone" placeholder="Customer Phone (CRM)" />
+          <select id="paymentMode">
+            <option value="UPI">UPI</option>
+            <option value="CASH">Cash</option>
+            <option value="CARD">Card</option>
+          </select>
+        </div>
+
+        <div class="cart-items" id="cartItems">
+          <div style="color:var(--muted); text-align:center; padding:20px 0; font-size:0.84rem;">Tap items to start KOT</div>
+        </div>
+
+        <input id="orderNotes" placeholder="Kitchen note (e.g., Less spicy, no onion)" />
+
+        <div class="row">
+          <input id="couponInput" placeholder="Coupon (WELCOME10 / SAVE50)" />
+          <button class="btn-secondary" onclick="applyCoupon()">Apply</button>
+        </div>
+        <div class="row">
+          <input type="number" id="discountInput" min="0" value="0" placeholder="Manual Disc ₹" oninput="renderCart()" />
+          <input type="number" id="splitCount" min="1" value="1" placeholder="Split Ways" oninput="renderCart()" />
+        </div>
+
+        <div class="totals">
+          <div style="display:flex; justify-content:space-between;"><span>Subtotal</span><span id="subVal">₹0</span></div>
+          <div style="display:flex; justify-content:space-between;"><span>Discount</span><span id="discVal" style="color:var(--warn)">-₹0</span></div>
+          <div style="display:flex; justify-content:space-between;"><span>GST (5%)</span><span id="taxVal">₹0</span></div>
+          <div class="grand"><span>Total</span><span id="grandVal">₹0</span></div>
+          <div class="split-info" id="splitInfo"></div>
+        </div>
+
+        <button class="btn-primary" id="checkoutBtn" onclick="submitOrder()">Punch Bill &amp; Send KOT</button>
+      </aside>
+    </div>
+  </section>
+
+  <!-- 2. KDS & ONLINE ORDERS -->
+  <section id="view-kds" class="view">
+    <div class="filter-row">
+      <button class="cat-btn active" onclick="setOrderFilter('ALL', this)">All Orders</button>
+      <button class="cat-btn" onclick="setOrderFilter('DINE_IN', this)">Dine-In</button>
+      <button class="cat-btn" onclick="setOrderFilter('ZOMATO', this)">Zomato</button>
+      <button class="cat-btn" onclick="setOrderFilter('SWIGGY', this)">Swiggy</button>
+      <button class="cat-btn" onclick="setOrderFilter('TAKEAWAY', this)">Takeaway</button>
+    </div>
+    <div class="kot-grid" id="kotGrid"></div>
+  </section>
+
+  <!-- 3. TOKEN DISPLAY -->
+  <section id="view-tokens" class="view">
+    <div class="token-board">
+      <div class="token-col">
+        <h2 style="color:var(--cyan);">PREPARING</h2>
+        <div class="token-list" id="tokensPreparing"></div>
+      </div>
+      <div class="token-col">
+        <h2 style="color:var(--lime);">READY FOR PICKUP</h2>
+        <div class="token-list" id="tokensReady"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. MENU & INVENTORY -->
+  <section id="view-inventory" class="view">
+    <div class="panel" style="margin-bottom:16px;">
+      <div class="section-title">Add New Menu Item</div>
+      <div class="row" style="flex-wrap:wrap;">
+        <input id="newItemName" placeholder="Item name" style="flex:2; min-width:160px;" />
+        <input id="newItemCat" placeholder="Category" style="flex:1; min-width:120px;" />
+        <input id="newItemPrice" type="number" placeholder="Price ₹" style="flex:1; min-width:90px;" />
+        <input id="newItemStock" type="number" placeholder="Stock" style="flex:1; min-width:80px;" />
+        <select id="newItemVeg" style="flex:1; min-width:100px;">
+          <option value="true">Veg</option>
+          <option value="false">Non-Veg</option>
+        </select>
+        <button class="btn-cyan" onclick="addMenuItem()">+ Add Item</button>
+      </div>
+    </div>
+
+    <div class="table-wrap" style="margin-bottom:20px;">
+      <table>
+        <thead><tr><th>ID</th><th>Item</th><th>Category</th><th>Price</th><th>Stock</th><th>Status</th><th>Controls</th></tr></thead>
+        <tbody id="invTable"></tbody>
+      </table>
+    </div>
+
+    <div class="section-title">Recent Inventory Deduction &amp; Restock Logs</div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Time</th><th>Ref / Order</th><th>Item</th><th>Change</th><th>Remaining</th><th>Reason</th></tr></thead>
+        <tbody id="invLogsTable"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 5. REPORTS & CRM -->
+  <section id="view-reports" class="view">
+    <div class="kpi-grid">
+      <div class="kpi"><div class="kpi-label">Today's Sales</div><div class="kpi-val" id="kpiSales">₹0</div></div>
+      <div class="kpi"><div class="kpi-label">Today's Orders</div><div class="kpi-val" id="kpiOrders">0</div></div>
+      <div class="kpi"><div class="kpi-label">Avg Order Value</div><div class="kpi-val" id="kpiAov">₹0</div></div>
+      <div class="kpi"><div class="kpi-label">Active KOTs</div><div class="kpi-val" id="kpiKot" style="color:var(--lime)">0</div></div>
+      <div class="kpi"><div class="kpi-label">Low Stock Alerts</div><div class="kpi-val" id="kpiLow" style="color:var(--warn)">0</div></div>
+    </div>
+
+    <div class="split-grid">
+      <div class="panel"><div class="section-title">Payment Split (Today)</div><div id="paySplitBox"></div></div>
+      <div class="panel"><div class="section-title">Channel Split (Today)</div><div id="channelSplitBox"></div></div>
+      <div class="panel"><div class="section-title">Top Selling Items</div><div id="topItemsBox"></div></div>
+    </div>
+
+    <div class="section-title">CRM Customers &amp; Loyalty Points</div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Phone</th><th>Name</th><th>Visits</th><th>Total Spent</th><th>Loyalty Pts</th></tr></thead>
+        <tbody id="crmTable"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script>
+  const API_URL = "PASTE_YOUR_APPS_SCRIPT_WEB_APP_URL_HERE";
+
+  let state = {
+    menu: [], orders: [], customers: [], invLogs: [], coupons: [], settings: {},
+    stats: { todaySales: 0, todayCount: 0, avgOrderValue: 0, activeKOT: 0, lowStockCount: 0, paySplit: {}, channelSplit: {}, topItems: [] },
+    cart: [], activeCat: 'All', orderFilter: 'ALL', appliedCoupon: ''
+  };
+
+  function switchTab(tab, btn) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('view-' + tab).classList.add('active');
+  }
+
+  async function syncData() {
+    if (API_URL.includes('PASTE_YOUR')) {
+      document.getElementById('syncStatus').textContent = '⚠ Set API_URL';
+      return;
+    }
+    try {
+      const res = await fetch(API_URL + '?action=sync&t=' + Date.now());
+      const data = await res.json();
+      if (data.ok) {
+        Object.assign(state, {
+          menu: data.menu, orders: data.orders, customers: data.customers,
+          invLogs: data.invLogs, coupons: data.coupons, settings: data.settings, stats: data.stats
+        });
+        document.getElementById('syncStatus').textContent = '● Live Sync ' + new Date().toLocaleTimeString();
+        renderAll();
+      }
+    } catch (e) {
+      document.getElementById('syncStatus').textContent = '⚠ Sync retrying...';
+    }
+  }
+
+  function renderAll() {
+    renderCategories(); renderMenu(); renderKDS(); renderTokens(); renderInventory(); renderReports();
+  }
+
+  function renderCategories() {
+    const cats = ['All', ...new Set(state.menu.map(m => m.category))];
+    document.getElementById('catBar').innerHTML = cats.map(c =>
+      `<button class="cat-btn ${state.activeCat === c ? 'active' : ''}" onclick="state.activeCat='${c}';renderCategories();renderMenu();">${c}</button>`
+    ).join('');
+  }
+
+  function renderMenu() {
+    const q = (document.getElementById('menuSearch').value || '').toLowerCase();
+    const items = state.menu.filter(m =>
+      (state.activeCat === 'All' || m.category === state.activeCat) &&
+      String(m.name).toLowerCase().includes(q)
+    );
+    document.getElementById('menuGrid').innerHTML = items.map(m => {
+      const low = Number(m.stock) <= Number(m.low_stock_alert);
+      const avail = String(m.available) !== 'false' && Number(m.stock) > 0;
+      return `
+        <div class="menu-card ${low ? 'low-stock' : ''} ${!avail ? 'disabled' : ''}" onclick="addToCart('${m.id}')">
+          <div class="menu-title"><span class="veg-dot ${String(m.veg) === 'false' ? 'nonveg' : 'veg'}"></span>${m.name}</div>
+          <div class="menu-meta">
+            <span class="price">₹${m.price}</span>
+            <span class="pill ${low ? 'low' : ''}">${avail ? 'Stock: ' + m.stock : 'OUT'}</span>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function addToCart(id) {
+    const item = state.menu.find(m => String(m.id) === String(id));
+    if (!item || String(item.available) === 'false' || Number(item.stock) <= 0) return;
+    const existing = state.cart.find(c => String(c.id) === String(id));
+    if (existing) existing.qty++;
+    else state.cart.push({ id: item.id, name: item.name, price: Number(item.price), qty: 1 });
+    renderCart();
+  }
+
+  function changeQty(id, delta) {
+    const idx = state.cart.findIndex(c => String(c.id) === String(id));
+    if (idx === -1) return;
+    state.cart[idx].qty += delta;
+    if (state.cart[idx].qty <= 0) state.cart.splice(idx, 1);
+    renderCart();
+  }
+
+  function applyCoupon() {
+    const code = document.getElementById('couponInput').value.trim().toUpperCase();
+    const subtotal = state.cart.reduce((s, c) => s + c.price * c.qty, 0);
+    const cp = state.coupons.find(c => String(c.code).toUpperCase() === code && String(c.active) !== 'false');
+    if (!cp) return alert('Invalid coupon code.');
+    if (subtotal < Number(cp.min_order || 0)) return alert(`Minimum order ₹${cp.min_order} required.`);
+    const disc = cp.type === 'PERCENT' ? Math.round(subtotal * Number(cp.value) / 100) : Number(cp.value);
+    document.getElementById('discountInput').value = disc;
+    state.appliedCoupon = code;
+    renderCart();
+  }
+
+  function getTotals() {
+    const subtotal = state.cart.reduce((s, c) => s + c.price * c.qty, 0);
+    const discount = Number(document.getElementById('discountInput').value || 0);
+    const taxable = Math.max(0, subtotal - discount);
+    const taxRate = Number(state.settings.tax_rate || 5) / 100;
+    const tax = Math.round(taxable * taxRate * 100) / 100;
+    const total = Math.round((taxable + tax) * 100) / 100;
+    return { subtotal, discount, tax, total };
+  }
+
+  function renderCart() {
+    const el = document.getElementById('cartItems');
+    if (!state.cart.length) {
+      el.innerHTML = `<div style="color:var(--muted); text-align:center; padding:20px 0; font-size:0.84rem;">Tap items to start KOT</div>`;
+    } else {
+      el.innerHTML = state.cart.map(c => `
+        <div class="cart-item">
+          <div><div style="font-weight:600;">${c.name}</div><div style="color:var(--muted);font-size:0.75rem;">₹${c.price} × ${c.qty}</div></div>
+          <div class="qty-controls">
+            <button class="qty-btn" onclick="changeQty('${c.id}', -1)">-</button>
+            <span>${c.qty}</span>
+            <button class="qty-btn" onclick="changeQty('${c.id}', 1)">+</button>
+          </div>
+        </div>
+      `).join('');
+    }
+    const { subtotal, discount, tax, total } = getTotals();
+    document.getElementById('subVal').textContent = '₹' + subtotal;
+    document.getElementById('discVal').textContent = '-₹' + discount;
+    document.getElementById('taxVal').textContent = '₹' + tax;
+    document.getElementById('grandVal').textContent = '₹' + total;
+    const ways = Math.max(1, Number(document.getElementById('splitCount').value || 1));
+    document.getElementById('splitInfo').textContent = ways > 1 ? `Split ${ways} ways: ₹${(total / ways).toFixed(2)} each` : '';
+  }
+
+  function printReceipt(order) {
+    const win = window.open('', '_blank', 'width=320,height=560');
+    const itemsHtml = order.items.map(i => `<tr><td>${i.qty}x ${i.name}</td><td style="text-align:right">₹${i.price * i.qty}</td></tr>`).join('');
+    win.document.write(`
+      <html><body style="font-family:monospace;font-size:12px;width:280px;margin:0 auto;">
+      <h3 style="text-align:center;margin:4px 0;">${state.settings.restaurant_name || 'BiteFlow POS'}</h3>
+      <div style="text-align:center;">${state.settings.address || ''}<br/>GST: ${state.settings.gst_number || ''}</div>
+      <hr/>
+      <div>Order: ${order.order_id} | Token: ${order.token_no}</div>
+      <div>${order.order_type} | Table: ${order.table_no}</div>
+      <div>${new Date(order.timestamp).toLocaleString()}</div>
+      <hr/><table style="width:100%;font-size:12px;">${itemsHtml}</table><hr/>
+      <div style="display:flex;justify-content:space-between;"><span>Subtotal</span><span>₹${order.subtotal}</span></div>
+      <div style="display:flex;justify-content:space-between;"><span>Discount</span><span>-₹${order.discount}</span></div>
+      <div style="display:flex;justify-content:space-between;"><span>GST</span><span>₹${order.tax}</span></div>
+      <div style="display:flex;justify-content:space-between;font-weight:bold;font-size:14px;"><span>TOTAL</span><span>₹${order.total}</span></div>
+      <hr/><div style="text-align:center;">Paid via ${order.payment_mode} • Thank you!</div>
+      <script>window.print();<\/script></body></html>
+    `);
+    win.document.close();
+  }
+
+  async function submitOrder() {
+    if (!state.cart.length) return alert('Cart is empty.');
+    const btn = document.getElementById('checkoutBtn');
+    btn.disabled = true; btn.textContent = 'Syncing...';
+    const { subtotal, discount, tax, total } = getTotals();
+    const orderPayload = {
+      action: 'create_order',
+      table_no: document.getElementById('tableNo').value,
+      order_type: document.getElementById('orderType').value,
+      payment_mode: document.getElementById('paymentMode').value,
+      customer_phone: document.getElementById('custPhone').value,
+      notes: document.getElementById('orderNotes').value,
+      coupon_code: state.appliedCoupon,
+      items: [...state.cart], subtotal, discount, tax, total
+    };
+    try {
+      const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify(orderPayload) });
+      const data = await res.json();
+      if (data.ok) {
+        printReceipt({ ...orderPayload, order_id: data.order_id, token_no: data.token_no, timestamp: data.timestamp });
+        state.cart = []; state.appliedCoupon = '';
+        document.getElementById('discountInput').value = 0;
+        document.getElementById('couponInput').value = '';
+        document.getElementById('orderNotes').value = '';
+        renderCart(); syncData();
+      } else alert(data.error);
+    } catch (e) { alert('Network error.'); }
+    finally { btn.disabled = false; btn.textContent = 'Punch Bill & Send KOT'; }
+  }
+
+  function setOrderFilter(f, btn) {
+    state.orderFilter = f;
+    btn.parentElement.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderKDS();
+  }
+
+  function renderKDS() {
+    const list = state.orders.filter(o => state.orderFilter === 'ALL' || o.order_type === state.orderFilter);
+    document.getElementById('kotGrid').innerHTML = list.map(o => {
+      let items = [];
+      try { items = JSON.parse(o.items_json); } catch (_) {}
+      const mins = Math.max(0, Math.floor((Date.now() - new Date(o.timestamp).getTime()) / 60000));
+      return `
+        <div class="kot-card">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong>${o.token_no || ''} • ${o.table_no}</strong>
+            <span class="badge ${o.status}">${o.status}</span>
+          </div>
+          <div style="font-size:0.75rem; color:var(--muted);">${o.order_id} • ${o.order_type} • ${mins}m ago • ₹${o.total}</div>
+          <div style="font-size:0.84rem;">${items.map(i => `${i.qty}× ${i.name}`).join('<br/>')}</div>
+          ${o.notes ? `<div style="font-size:0.76rem; color:var(--warn);">Note: ${o.notes}</div>` : ''}
+          <div class="row">
+            ${o.status === 'PENDING' ? `<button class="btn-cyan" onclick="updateStatus('${o.order_id}','PREPARING')">Start Prep</button>` : ''}
+            ${o.status === 'PREPARING' ? `<button class="btn-cyan" style="background:var(--lime)" onclick="updateStatus('${o.order_id}','READY')">Mark Ready</button>` : ''}
+            ${o.status === 'READY' ? `<button class="btn-secondary" onclick="updateStatus('${o.order_id}','COMPLETED')">Complete</button>` : ''}
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderTokens() {
+    document.getElementById('tokensPreparing').innerHTML = state.orders
+      .filter(o => o.status === 'PENDING' || o.status === 'PREPARING')
+      .map(o => `<div class="token-chip" style="border-color:var(--cyan);color:var(--cyan);">${o.token_no || o.order_id}</div>`).join('');
+    document.getElementById('tokensReady').innerHTML = state.orders
+      .filter(o => o.status === 'READY')
+      .map(o => `<div class="token-chip" style="border-color:var(--lime);color:var(--lime);">${o.token_no || o.order_id}</div>`).join('');
+  }
+
+  async function updateStatus(order_id, status) {
+    await fetch(API_URL, { method: 'POST', body: JSON.stringify({ action: 'update_status', order_id, status }) });
+    syncData();
+  }
+
+  async function addMenuItem() {
+    const name = document.getElementById('newItemName').value.trim();
+    if (!name) return alert('Enter item name.');
+    await fetch(API_URL, {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'add_menu_item',
+        name,
+        category: document.getElementById('newItemCat').value || 'General',
+        price: document.getElementById('newItemPrice').value,
+        stock: document.getElementById('newItemStock').value,
+        veg: document.getElementById('newItemVeg').value === 'true'
+      })
+    });
+    document.getElementById('newItemName').value = '';
+    syncData();
+  }
+
+  async function toggleAvail(id) {
+    await fetch(API_URL, { method: 'POST', body: JSON.stringify({ action: 'toggle_availability', id }) });
+    syncData();
+  }
+
+  async function restock(id) {
+    await fetch(API_URL, { method: 'POST', body: JSON.stringify({ action: 'restock_item', id, add_qty: 10 }) });
+    syncData();
+  }
+
+  function renderInventory() {
+    document.getElementById('invTable').innerHTML = state.menu.map(m => {
+      const low = Number(m.stock) <= Number(m.low_stock_alert);
+      const avail = String(m.available) !== 'false';
+      return `
+        <tr>
+          <td>${m.id}</td><td>${m.name}</td><td>${m.category}</td><td>₹${m.price}</td><td>${m.stock}</td>
+          <td><span class="pill ${low ? 'low' : 'ok'}">${!avail ? 'PAUSED' : low ? 'LOW' : 'OK'}</span></td>
+          <td style="display:flex;gap:6px;">
+            <button class="btn-cyan" onclick="restock('${m.id}')">+10</button>
+            <button class="btn-secondary" onclick="toggleAvail('${m.id}')">${avail ? 'Pause' : 'Enable'}</button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+    document.getElementById('invLogsTable').innerHTML = state.invLogs.map(l =>
+      `<tr><td>${new Date(l.timestamp).toLocaleTimeString()}</td><td>${l.order_id}</td><td>${l.item_name}</td><td>${l.qty_deducted}</td><td>${l.remaining_stock}</td><td>${l.reason}</td></tr>`
+    ).join('');
+  }
+
+  function renderReports() {
+    document.getElementById('kpiSales').textContent = '₹' + state.stats.todaySales;
+    document.getElementById('kpiOrders').textContent = state.stats.todayCount;
+    document.getElementById('kpiAov').textContent = '₹' + state.stats.avgOrderValue;
+    document.getElementById('kpiKot').textContent = state.stats.activeKOT;
+    document.getElementById('kpiLow').textContent = state.stats.lowStockCount;
+
+    document.getElementById('paySplitBox').innerHTML = Object.entries(state.stats.paySplit || {})
+      .map(([k, v]) => `<div style="display:flex;justify-content:space-between;padding:4px 0;"><span>${k}</span><strong>₹${v}</strong></div>`).join('') || 'No sales yet';
+    document.getElementById('channelSplitBox').innerHTML = Object.entries(state.stats.channelSplit || {})
+      .map(([k, v]) => `<div style="display:flex;justify-content:space-between;padding:4px 0;"><span>${k}</span><strong>₹${v}</strong></div>`).join('') || 'No orders yet';
+    document.getElementById('topItemsBox').innerHTML = (state.stats.topItems || [])
+      .map(i => `<div style="display:flex;justify-content:space-between;padding:4px 0;"><span>${i.name}</span><strong>${i.qty} sold</strong></div>`).join('') || 'No items yet';
+
+    document.getElementById('crmTable').innerHTML = state.customers.map(c =>
+      `<tr><td>${c.phone}</td><td>${c.name}</td><td>${c.visits}</td><td>₹${c.total_spent}</td><td style="color:var(--lime);font-weight:700;">${c.loyalty_pts || 0}</td></tr>`
+    ).join('');
+  }
+
+  syncData();
+  setInterval(syncData, 5000);
+</script>
+</body>
+</html>
