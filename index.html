@@ -3,486 +3,421 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Openbox CRM v2 — Command & Jira</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      theme: { extend: { colors: { obsidian: '#0B0D10', surface: '#14171D', lime: '#C5FF00', cyan: '#00D1FF' } } }
-    };
-  </script>
+  <title>BiteFlow POS — Real-Time Restaurant OS</title>
   <style>
-    @keyframes pulseBar {
-      0% { transform: translateX(-100%); }
-      100% { transform: translateX(350%); }
+    :root {
+      --bg: #090d16;
+      --surface: #111827;
+      --surface-2: #1f2937;
+      --border: #263145;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --lime: #C5FF00;
+      --cyan: #38bdf8;
+      --danger: #f43f5e;
+      --warn: #f59e0b;
     }
-    .loader-bar { animation: pulseBar 1.2s ease-in-out infinite; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+
+    /* Header */
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 20px; background: var(--surface); border-bottom: 1px solid var(--border);
+    }
+    .brand { font-weight: 800; font-size: 1.15rem; letter-spacing: -0.02em; display: flex; align-items: center; gap: 10px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 10px var(--lime); }
+    .sync-status { font-size: 0.78rem; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+    .nav-tabs { display: flex; gap: 6px; }
+    .tab-btn {
+      background: transparent; color: var(--muted); border: 1px solid transparent;
+      padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.85rem;
+    }
+    .tab-btn.active { background: var(--surface-2); color: var(--lime); border-color: var(--border); }
+
+    /* Layout */
+    main { flex: 1; padding: 16px 20px; max-width: 1400px; width: 100%; margin: 0 auto; }
+    .view { display: none; }
+    .view.active { display: block; }
+
+    /* POS Split Grid */
+    .pos-grid { display: grid; grid-template-columns: 1fr 370px; gap: 18px; }
+    @media (max-width: 900px) { .pos-grid { grid-template-columns: 1fr; } }
+
+    .cat-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .cat-btn {
+      padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text); cursor: pointer; font-size: 0.82rem;
+    }
+    .cat-btn.active { background: var(--lime); color: #090d16; font-weight: 700; border-color: var(--lime); }
+
+    .menu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+    .menu-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px; cursor: pointer; transition: transform 0.12s, border-color 0.12s;
+      display: flex; flex-direction: column; justify-content: space-between; min-height: 112px;
+    }
+    .menu-card:hover { border-color: var(--cyan); transform: translateY(-2px); }
+    .menu-card.low-stock { border-color: var(--warn); }
+    .menu-title { font-weight: 700; font-size: 0.92rem; margin-bottom: 6px; }
+    .menu-meta { display: flex; justify-content: space-between; align-items: center; font-size: 0.82rem; }
+    .price { color: var(--lime); font-weight: 700; font-size: 0.95rem; }
+    .stock-pill { font-size: 0.7rem; padding: 2px 6px; border-radius: 6px; background: var(--surface-2); color: var(--muted); }
+    .stock-pill.low { background: rgba(245,158,11,0.18); color: var(--warn); }
+
+    /* Cart Panel */
+    .cart-panel {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 16px; display: flex; flex-direction: column; gap: 12px; height: fit-content; position: sticky; top: 16px;
+    }
+    .row { display: flex; gap: 8px; }
+    select, input {
+      width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text); font-size: 0.85rem;
+    }
+    .cart-items { max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+    .cart-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 10px; background: var(--bg); border-radius: 8px; font-size: 0.85rem;
+    }
+    .qty-controls { display: flex; align-items: center; gap: 6px; }
+    .qty-btn {
+      width: 24px; height: 24px; border-radius: 6px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); cursor: pointer; font-weight: 700;
+    }
+    .totals { border-top: 1px solid var(--border); padding-top: 10px; font-size: 0.88rem; display: flex; flex-direction: column; gap: 5px; }
+    .totals .grand { font-size: 1.15rem; font-weight: 800; color: var(--lime); display: flex; justify-content: space-between; margin-top: 4px; }
+    .btn-primary {
+      width: 100%; padding: 12px; border-radius: 10px; border: none;
+      background: var(--lime); color: #090d16; font-weight: 800; font-size: 0.95rem; cursor: pointer;
+    }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-cyan {
+      padding: 6px 10px; border-radius: 6px; border: none; background: var(--cyan);
+      color: #090d16; font-weight: 700; font-size: 0.78rem; cursor: pointer;
+    }
+
+    /* Cards & Tables */
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    .kpi-label { color: var(--muted); font-size: 0.8rem; margin-bottom: 6px; }
+    .kpi-val { font-size: 1.6rem; font-weight: 800; color: var(--cyan); }
+    .kot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+    .kot-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .badge { padding: 3px 8px; border-radius: 6px; font-size: 0.72rem; font-weight: 700; }
+    .badge.PENDING { background: rgba(245,158,11,0.2); color: var(--warn); }
+    .badge.PREPARING { background: rgba(56,189,248,0.2); color: var(--cyan); }
+    .badge.READY { background: rgba(197,255,0,0.2); color: var(--lime); }
+
+    table { width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 12px; overflow: hidden; }
+    th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--border); font-size: 0.85rem; }
+    th { color: var(--muted); font-weight: 600; background: var(--surface-2); }
   </style>
 </head>
-<body class="bg-obsidian text-gray-100 min-h-screen font-sans">
+<body>
 
-  <!-- LOADING ANIMATION OVERLAY -->
-  <div id="loadingOverlay" class="hidden fixed inset-0 z-50 bg-obsidian/85 backdrop-blur-sm flex flex-col items-center justify-center gap-4">
-    <div class="relative w-14 h-14">
-      <div class="w-14 h-14 rounded-full border-4 border-gray-800"></div>
-      <div class="w-14 h-14 rounded-full border-4 border-t-lime border-r-cyan animate-spin absolute inset-0"></div>
-    </div>
-    <p id="loadingText" class="text-sm font-medium text-lime tracking-wide">Syncing with Google Sheets...</p>
-    <div class="w-56 h-1.5 bg-gray-800 rounded-full overflow-hidden">
-      <div class="loader-bar w-1/3 h-full bg-lime rounded-full"></div>
-    </div>
+<header>
+  <div class="brand">
+    <span class="dot"></span>
+    BiteFlow <span style="color:var(--lime)">POS</span>
   </div>
+  <nav class="nav-tabs">
+    <button class="tab-btn active" onclick="switchTab('pos')">Billing (POS)</button>
+    <button class="tab-btn" onclick="switchTab('kds')">KDS &amp; Orders</button>
+    <button class="tab-btn" onclick="switchTab('inventory')">Inventory</button>
+    <button class="tab-btn" onclick="switchTab('reports')">Reports &amp; CRM</button>
+  </nav>
+  <div class="sync-status" id="syncStatus">Connecting...</div>
+</header>
 
-  <div class="max-w-7xl mx-auto px-4 py-6">
-    <!-- Top Bar -->
-    <header class="flex flex-wrap items-center justify-between gap-4 mb-6 border-b border-gray-800 pb-4">
-      <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-lime text-obsidian font-black flex items-center justify-center">OB</div>
-        <div>
-          <h1 class="text-xl font-bold">Openbox CRM <span class="text-xs px-2 py-0.5 rounded bg-lime/15 text-lime ml-1">v2</span></h1>
-          <p id="subHeader" class="text-xs text-gray-400">Jira Boards + IIC Command Centre</p>
-        </div>
-      </div>
-      <div id="headerActions" class="flex items-center gap-3"></div>
-    </header>
-
-    <div id="banner" class="hidden mb-5 p-3.5 rounded-xl border text-sm"></div>
-
-    <!-- AUTH VIEW -->
-    <section id="authView" class="max-w-md mx-auto bg-surface border border-gray-800 rounded-2xl p-6">
-      <div class="grid grid-cols-3 gap-1 bg-obsidian p-1 rounded-xl mb-5 text-xs font-semibold">
-        <button id="tabLogin" onclick="switchAuthTab('login')" class="py-2 rounded-lg bg-lime text-obsidian">Login</button>
-        <button id="tabCreate" onclick="switchAuthTab('create')" class="py-2 rounded-lg text-gray-400">Create Org</button>
-        <button id="tabJoin" onclick="switchAuthTab('join')" class="py-2 rounded-lg text-gray-400">Register</button>
+<main>
+  <!-- POS VIEW -->
+  <section id="view-pos" class="view active">
+    <div class="pos-grid">
+      <div>
+        <div class="cat-bar" id="catBar"></div>
+        <div class="menu-grid" id="menuGrid"></div>
       </div>
 
-      <form id="loginForm" class="space-y-3">
-        <input name="orgSlug" id="loginOrgSlug" placeholder="Org Slug (optional)" class="w-full bg-obsidian border border-gray-700 rounded-lg px-3 py-2 text-sm" />
-        <input name="email" type="email" required placeholder="Email" class="w-full bg-obsidian border border-gray-700 rounded-lg px-3 py-2 text-sm" />
-        <input name="password" type="password" required placeholder="Password" class="w-full bg-obsidian border border-gray-700 rounded-lg px-3 py-2 text-sm" />
-        <button class="w-full bg-lime text-obsidian font-semibold py-2.5 rounded-lg">Sign In</button>
-      </form>
-
-      <form id="createOrgForm" class="hidden space-y-3">
-        <input name="orgName" required placeholder="Organization Name" class="w-full bg-obsidian border border-gray-700 rounded-lg px-3 py-2 text-sm" />
-        <input name="adminName" required placeholder="Admin Name" class="w-full bg-obsidian border border-gray-700 rounded-lg px-3 py-2 text-sm" />
-        <input name="adminEmail" type="email" required placeholder="Admin Email" class="w-full bg-obsidian border border-gray-700 rounded-lg px-3 py-2 text-sm" />
-        <input name="password" type="password" required placeholder="Password" class="w-full bg-obsidian border border-gray-700 rounded-lg px-3 py-2 text-sm" />
-        <input name="phone" placeholder="WhatsApp Number" class="w-full bg-obsidian border border-gray-700 rounded-lg px-3 py-2 text-sm" />
-        <button class="w-full bg-lime text-obsidian font-semibold py-2.5 rounded-lg">Create CRM & Sheet</button>
-      </form>
-
-      <form id="joinForm" class="hidden space-y-3">
-        <input name="orgSlug" id="joinOrgSlug" required placeholder="Org Slug" class="w-full bg-obsidian border border-gray-700 rounded-lg px-3 py-2 text-sm" />
-        <input name="name" required placeholder="Full Name" class="w-full bg-obsidian border border-gray-700 rounded-lg px-3 py-2 text-sm" />
-        <input name="email" id="joinEmail" type="email" required placeholder="Email" class="w-full bg-obsidian border border-gray-700 rounded-lg px-3 py-2 text-sm" />
-        <input name="password" type="password" required placeholder="Password" class="w-full bg-obsidian border border-gray-700 rounded-lg px-3 py-2 text-sm" />
-        <input name="phone" placeholder="WhatsApp Number" class="w-full bg-obsidian border border-gray-700 rounded-lg px-3 py-2 text-sm" />
-        <button class="w-full bg-lime text-obsidian font-semibold py-2.5 rounded-lg">Register & Join</button>
-      </form>
-    </section>
-
-    <!-- DASHBOARD -->
-    <section id="crmView" class="hidden space-y-6">
-      <!-- Org Link Bar -->
-      <div class="bg-surface border border-gray-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
-        <div class="text-xs">
-          <span class="text-gray-400">Sub-Page:</span>
-          <a id="orgLinkDisplay" href="#" class="text-lime font-mono ml-1 hover:underline"></a>
+      <aside class="cart-panel">
+        <div class="row">
+          <select id="orderType">
+            <option value="DINE_IN">Dine-In</option>
+            <option value="TAKEAWAY">Takeaway</option>
+            <option value="ZOMATO">Zomato</option>
+            <option value="SWIGGY">Swiggy</option>
+          </select>
+          <input id="tableNo" placeholder="Table / ID" value="T1" />
         </div>
-        <div class="flex gap-2">
-          <button onclick="copyText(document.getElementById('orgLinkDisplay').textContent, 'Link copied!')" class="px-3 py-1.5 text-xs border border-gray-700 rounded-lg hover:border-lime">Copy Link</button>
-          <a id="sheetLinkBtn" target="_blank" class="px-3 py-1.5 text-xs bg-lime text-obsidian font-semibold rounded-lg">Open Sheet DB</a>
-        </div>
-      </div>
-
-      <!-- KPI Strip -->
-      <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
-        <div class="bg-surface border border-gray-800 rounded-xl p-3.5"><p class="text-xs text-gray-400">Projects</p><p id="kProj" class="text-xl font-bold text-lime">0</p></div>
-        <div class="bg-surface border border-gray-800 rounded-xl p-3.5"><p class="text-xs text-gray-400">Issues</p><p id="kIss" class="text-xl font-bold">0</p></div>
-        <div class="bg-surface border border-gray-800 rounded-xl p-3.5"><p class="text-xs text-gray-400">KRAs</p><p id="kKra" class="text-xl font-bold text-cyan">0</p></div>
-        <div class="bg-surface border border-gray-800 rounded-xl p-3.5"><p class="text-xs text-gray-400">Leads</p><p id="kLead" class="text-xl font-bold">0</p></div>
-        <div class="bg-surface border border-gray-800 rounded-xl p-3.5"><p class="text-xs text-gray-400">Team</p><p id="kTeam" class="text-xl font-bold">0</p></div>
-      </div>
-
-      <!-- Module Navigation -->
-      <nav class="flex flex-wrap gap-2 border-b border-gray-800 pb-3 text-xs font-semibold">
-        <button data-mod="board" onclick="switchMod('board')" class="mod-btn px-3.5 py-2 rounded-lg bg-lime text-obsidian">Jira Board</button>
-        <button data-mod="kras" onclick="switchMod('kras')" class="mod-btn px-3.5 py-2 rounded-lg bg-surface text-gray-300">KRAs & Scores</button>
-        <button data-mod="leads" onclick="switchMod('leads')" class="mod-btn px-3.5 py-2 rounded-lg bg-surface text-gray-300">Leads CRM</button>
-        <button data-mod="comms" onclick="switchMod('comms')" class="mod-btn px-3.5 py-2 rounded-lg bg-surface text-gray-300">Chat, Polls & Meetings</button>
-        <button data-mod="team" onclick="switchMod('team')" class="mod-btn px-3.5 py-2 rounded-lg bg-surface text-gray-300">Team & Audit</button>
-      </nav>
-
-      <!-- MODULE 1: JIRA BOARD -->
-      <div id="mod-board" class="space-y-5">
-        <div class="grid md:grid-cols-2 gap-4">
-          <form id="createProjectForm" class="bg-surface border border-gray-800 rounded-xl p-4 flex flex-wrap gap-2">
-            <input name="key" placeholder="Key (e.g. IIC)" class="w-24 bg-obsidian border border-gray-700 rounded-lg px-2.5 py-1.5 text-sm uppercase" />
-            <input name="name" required placeholder="New Project / Epic" class="flex-1 bg-obsidian border border-gray-700 rounded-lg px-2.5 py-1.5 text-sm" />
-            <input name="sprint" placeholder="Sprint 1" class="w-28 bg-obsidian border border-gray-700 rounded-lg px-2.5 py-1.5 text-sm" />
-            <button class="bg-cyan text-obsidian font-semibold px-3 py-1.5 rounded-lg text-xs">+ Project</button>
-          </form>
-
-          <form id="createIssueForm" class="bg-surface border border-gray-800 rounded-xl p-4 grid grid-cols-2 md:grid-cols-4 gap-2">
-            <input name="projectKey" placeholder="Project Key" class="bg-obsidian border border-gray-700 rounded-lg px-2.5 py-1.5 text-sm uppercase" />
-            <select name="type" class="bg-obsidian border border-gray-700 rounded-lg px-2 py-1.5 text-sm">
-              <option>Task</option><option>Story</option><option>Bug</option><option>Epic</option>
-            </select>
-            <select name="priority" class="bg-obsidian border border-gray-700 rounded-lg px-2 py-1.5 text-sm">
-              <option>Medium</option><option>High</option><option>Critical</option><option>Low</option>
-            </select>
-            <input name="points" type="number" min="1" value="3" placeholder="Pts" class="bg-obsidian border border-gray-700 rounded-lg px-2.5 py-1.5 text-sm" />
-            <input name="title" required placeholder="Issue title..." class="col-span-2 bg-obsidian border border-gray-700 rounded-lg px-2.5 py-1.5 text-sm" />
-            <input name="assignee" placeholder="Assignee email" class="bg-obsidian border border-gray-700 rounded-lg px-2.5 py-1.5 text-sm" />
-            <button class="bg-lime text-obsidian font-semibold rounded-lg text-xs">+ Issue</button>
-          </form>
+        <div class="row">
+          <input id="custPhone" placeholder="Customer Phone (CRM)" />
+          <select id="paymentMode">
+            <option value="UPI">UPI</option>
+            <option value="CASH">Cash</option>
+            <option value="CARD">Card</option>
+          </select>
         </div>
 
-        <!-- Kanban Columns -->
-        <div id="kanbanBoard" class="grid md:grid-cols-4 gap-4"></div>
-
-        <!-- Task Updates & Reviews -->
-        <div class="grid md:grid-cols-2 gap-4">
-          <form id="updateForm" class="bg-surface border border-gray-800 rounded-xl p-4 space-y-2">
-            <h4 class="font-semibold text-sm">Log Task Update</h4>
-            <input name="issueId" required placeholder="Issue ID (e.g. OB-12345)" class="w-full bg-obsidian border border-gray-700 rounded-lg px-3 py-1.5 text-sm" />
-            <input name="note" required placeholder="Progress note..." class="w-full bg-obsidian border border-gray-700 rounded-lg px-3 py-1.5 text-sm" />
-            <button class="bg-lime text-obsidian font-semibold px-4 py-1.5 rounded-lg text-xs">Post Update</button>
-            <div id="updatesList" class="text-xs text-gray-300 space-y-1 pt-2 max-h-36 overflow-y-auto"></div>
-          </form>
-
-          <form id="reviewForm" class="bg-surface border border-gray-800 rounded-xl p-4 space-y-2">
-            <h4 class="font-semibold text-sm">Submit Task Review</h4>
-            <input name="issueId" required placeholder="Issue ID" class="w-full bg-obsidian border border-gray-700 rounded-lg px-3 py-1.5 text-sm" />
-            <select name="decision" class="w-full bg-obsidian border border-gray-700 rounded-lg px-3 py-1.5 text-sm">
-              <option>Approved</option><option>Changes Requested</option>
-            </select>
-            <input name="feedback" placeholder="Review feedback..." class="w-full bg-obsidian border border-gray-700 rounded-lg px-3 py-1.5 text-sm" />
-            <button class="bg-cyan text-obsidian font-semibold px-4 py-1.5 rounded-lg text-xs">Save Review</button>
-            <div id="reviewsList" class="text-xs text-gray-300 space-y-1 pt-2 max-h-36 overflow-y-auto"></div>
-          </form>
-        </div>
-      </div>
-
-      <!-- MODULE 2: KRAs & SCORES -->
-      <div id="mod-kras" class="hidden grid md:grid-cols-2 gap-5">
-        <div class="bg-surface border border-gray-800 rounded-xl p-5 space-y-3">
-          <h3 class="font-semibold">KRAs</h3>
-          <form id="kraForm" class="grid grid-cols-2 gap-2">
-            <input name="title" required placeholder="KRA title" class="col-span-2 bg-obsidian border border-gray-700 rounded-lg px-3 py-1.5 text-sm" />
-            <input name="owner" placeholder="Owner email" class="bg-obsidian border border-gray-700 rounded-lg px-3 py-1.5 text-sm" />
-            <input name="progressPct" type="number" min="0" max="100" value="0" placeholder="% Done" class="bg-obsidian border border-gray-700 rounded-lg px-3 py-1.5 text-sm" />
-            <button class="col-span-2 bg-lime text-obsidian font-semibold py-1.5 rounded-lg text-xs">Add KRA</button>
-          </form>
-          <div id="kraList" class="space-y-2 text-sm"></div>
+        <div class="cart-items" id="cartItems">
+          <div style="color:var(--muted); text-align:center; padding:20px 0; font-size:0.85rem;">Tap menu items to build KOT</div>
         </div>
 
-        <div class="bg-surface border border-gray-800 rounded-xl p-5 space-y-3">
-          <h3 class="font-semibold">Score Entries</h3>
-          <form id="scoreForm" class="grid grid-cols-2 gap-2">
-            <input name="member" required placeholder="Member email" class="bg-obsidian border border-gray-700 rounded-lg px-3 py-1.5 text-sm" />
-            <input name="points" type="number" value="10" class="bg-obsidian border border-gray-700 rounded-lg px-3 py-1.5 text-sm" />
-            <input name="reason" required placeholder="Reason" class="col-span-2 bg-obsidian border border-gray-700 rounded-lg px-3 py-1.5 text-sm" />
-            <button class="col-span-2 bg-cyan text-obsidian font-semibold py-1.5 rounded-lg text-xs">Award Points</button>
-          </form>
-          <div id="scoreList" class="space-y-1.5 text-sm"></div>
-        </div>
-      </div>
-
-      <!-- MODULE 3: LEADS -->
-      <div id="mod-leads" class="hidden bg-surface border border-gray-800 rounded-xl p-5 space-y-4">
-        <form id="leadForm" class="grid md:grid-cols-4 gap-2">
-          <input name="name" required placeholder="Lead name" class="bg-obsidian border border-gray-700 rounded-lg px-3 py-2 text-sm" />
-          <input name="email" placeholder="Email" class="bg-obsidian border border-gray-700 rounded-lg px-3 py-2 text-sm" />
-          <input name="phone" placeholder="Phone" class="bg-obsidian border border-gray-700 rounded-lg px-3 py-2 text-sm" />
-          <button class="bg-lime text-obsidian font-semibold rounded-lg text-sm">+ Lead</button>
-        </form>
-        <div id="leadsList" class="divide-y divide-gray-800 text-sm"></div>
-      </div>
-
-      <!-- MODULE 4: CHAT, POLLS & MEETINGS -->
-      <div id="mod-comms" class="hidden grid md:grid-cols-3 gap-4">
-        <div class="bg-surface border border-gray-800 rounded-xl p-4 space-y-2">
-          <h3 class="font-semibold">Team Chat</h3>
-          <form id="chatForm" class="flex gap-2">
-            <input name="message" required placeholder="Message..." class="flex-1 bg-obsidian border border-gray-700 rounded-lg px-3 py-1.5 text-sm" />
-            <button class="bg-lime text-obsidian font-semibold px-3 rounded-lg text-xs">Send</button>
-          </form>
-          <div id="chatList" class="space-y-1.5 text-xs max-h-60 overflow-y-auto"></div>
+        <div class="row">
+          <input type="number" id="discountInput" min="0" value="0" placeholder="Discount ₹" oninput="renderCart()" />
         </div>
 
-        <div class="bg-surface border border-gray-800 rounded-xl p-4 space-y-2">
-          <h3 class="font-semibold">Polls</h3>
-          <form id="pollForm" class="space-y-2">
-            <input name="question" required placeholder="Poll question" class="w-full bg-obsidian border border-gray-700 rounded-lg px-3 py-1.5 text-sm" />
-            <input name="options" required placeholder="Opt 1, Opt 2, Opt 3" class="w-full bg-obsidian border border-gray-700 rounded-lg px-3 py-1.5 text-sm" />
-            <button class="w-full bg-cyan text-obsidian font-semibold py-1.5 rounded-lg text-xs">Create Poll</button>
-          </form>
-          <div id="pollList" class="space-y-2 text-xs"></div>
+        <div class="totals">
+          <div style="display:flex; justify-content:space-between;"><span>Subtotal</span><span id="subVal">₹0</span></div>
+          <div style="display:flex; justify-content:space-between;"><span>GST (5%)</span><span id="taxVal">₹0</span></div>
+          <div class="grand"><span>Total</span><span id="grandVal">₹0</span></div>
         </div>
 
-        <div class="bg-surface border border-gray-800 rounded-xl p-4 space-y-2">
-          <h3 class="font-semibold">Meetings</h3>
-          <form id="meetingForm" class="space-y-2">
-            <input name="title" required placeholder="Meeting title" class="w-full bg-obsidian border border-gray-700 rounded-lg px-3 py-1.5 text-sm" />
-            <input name="dateTime" type="datetime-local" class="w-full bg-obsidian border border-gray-700 rounded-lg px-3 py-1.5 text-sm" />
-            <input name="link" placeholder="Meet / Zoom link" class="w-full bg-obsidian border border-gray-700 rounded-lg px-3 py-1.5 text-sm" />
-            <button class="w-full bg-lime text-obsidian font-semibold py-1.5 rounded-lg text-xs">Schedule</button>
-          </form>
-          <div id="meetingList" class="space-y-1.5 text-xs"></div>
-        </div>
-      </div>
+        <button class="btn-primary" id="checkoutBtn" onclick="submitOrder()">Punch Bill &amp; Send KOT</button>
+      </aside>
+    </div>
+  </section>
 
-      <!-- MODULE 5: TEAM & AUDIT -->
-      <div id="mod-team" class="hidden grid md:grid-cols-2 gap-4">
-        <div class="bg-surface border border-gray-800 rounded-xl p-4 space-y-3">
-          <h3 class="font-semibold">Invite Teammate</h3>
-          <form id="inviteForm" class="flex gap-2">
-            <input name="email" type="email" required placeholder="teammate@org.com" class="flex-1 bg-obsidian border border-gray-700 rounded-lg px-3 py-1.5 text-sm" />
-            <select name="role" class="bg-obsidian border border-gray-700 rounded-lg px-2 text-sm"><option>Member</option><option>Admin</option></select>
-            <button class="bg-lime text-obsidian font-semibold px-3 rounded-lg text-xs">Invite</button>
-          </form>
-          <div id="inviteLinkBox" class="hidden p-2.5 bg-obsidian border border-lime/30 rounded text-xs font-mono text-lime break-all"></div>
-          <div id="teamList" class="space-y-1 text-sm"></div>
-        </div>
+  <!-- KDS VIEW -->
+  <section id="view-kds" class="view">
+    <div class="kot-grid" id="kotGrid"></div>
+  </section>
 
-        <div class="bg-surface border border-gray-800 rounded-xl p-4 space-y-2">
-          <h3 class="font-semibold">Audit Log</h3>
-          <div id="auditList" class="space-y-1 text-xs font-mono max-h-72 overflow-y-auto"></div>
-        </div>
-      </div>
-    </section>
-  </div>
+  <!-- INVENTORY VIEW -->
+  <section id="view-inventory" class="view">
+    <table>
+      <thead>
+        <tr><th>ID</th><th>Item</th><th>Category</th><th>Price</th><th>Stock</th><th>Status</th><th>Action</th></tr>
+      </thead>
+      <tbody id="invTable"></tbody>
+    </table>
+  </section>
 
-  <script>
-    const API_URL = 'https://script.google.com/macros/s/AKfycbzt4sf8Al4zNraIW6vuR5Ij2byi_y22nJoEFTj46w8CeNeVyumiodXDGroKQAYBldZddw/exec';
-    const params = new URLSearchParams(window.location.search);
-    const urlOrg = params.get('org');
-    const urlInvite = params.get('invite');
-    let session = JSON.parse(localStorage.getItem('openbox_crm_session') || 'null');
-    let currentData = null;
+  <!-- REPORTS & CRM VIEW -->
+  <section id="view-reports" class="view">
+    <div class="kpi-grid">
+      <div class="kpi"><div class="kpi-label">Today's Sales</div><div class="kpi-val" id="kpiSales">₹0</div></div>
+      <div class="kpi"><div class="kpi-label">Today's Orders</div><div class="kpi-val" id="kpiOrders">0</div></div>
+      <div class="kpi"><div class="kpi-label">Active KOTs</div><div class="kpi-val" id="kpiKot" style="color:var(--lime)">0</div></div>
+      <div class="kpi"><div class="kpi-label">Low Stock Items</div><div class="kpi-val" id="kpiLow" style="color:var(--warn)">0</div></div>
+    </div>
+    <h3 style="margin-bottom:10px; font-size:0.95rem; color:var(--muted);">CRM Customers</h3>
+    <table>
+      <thead><tr><th>Phone</th><th>Name</th><th>Visits</th><th>Total Spent</th></tr></thead>
+      <tbody id="crmTable"></tbody>
+    </table>
+  </section>
+</main>
 
-    function setLoading(show, label = 'Syncing with Google Sheets...') {
-      document.getElementById('loadingText').textContent = label;
-      document.getElementById('loadingOverlay').classList.toggle('hidden', !show);
+<script>
+  // PASTE YOUR GOOGLE APPS SCRIPT WEB APP URL BELOW
+  const API_URL = "https://script.google.com/macros/s/AKfycbwFuoN3mLao8P65s7OCmiStv_t-MM-W1pOjA83XIlJztf1MF22RrVcQO-ueUuung1c/exec";
+
+  let state = {
+    menu: [], orders: [], customers: [],
+    stats: { todaySales: 0, todayCount: 0, activeKOT: 0, lowStockCount: 0 },
+    cart: [], activeCat: 'All'
+  };
+
+  function switchTab(tab) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    event.target.classList.add('active');
+    document.getElementById('view-' + tab).classList.add('active');
+  }
+
+  async function syncData() {
+    if (API_URL.includes('PASTE_YOUR')) {
+      document.getElementById('syncStatus').textContent = 'Set API_URL in code';
+      return;
     }
-
-    function showBanner(msg, isError = false) {
-      const b = document.getElementById('banner');
-      b.textContent = msg;
-      b.className = `mb-5 p-3.5 rounded-xl border text-sm ${isError ? 'bg-red-950/60 border-red-700 text-red-200' : 'bg-lime/10 border-lime/40 text-lime'}`;
-      b.classList.remove('hidden');
-    }
-
-    function copyText(text, msg) {
-      navigator.clipboard.writeText(text);
-      showBanner(msg);
-    }
-
-    function switchAuthTab(tab) {
-      ['login', 'create', 'join'].forEach(t => {
-        document.getElementById('tab' + t[0].toUpperCase() + t.slice(1)).className =
-          t === tab ? 'py-2 rounded-lg bg-lime text-obsidian' : 'py-2 rounded-lg text-gray-400';
-        document.getElementById(t === 'create' ? 'createOrgForm' : t + 'Form').classList.toggle('hidden', t !== tab);
-      });
-    }
-
-    function switchMod(mod) {
-      ['board', 'kras', 'leads', 'comms', 'team'].forEach(m => {
-        document.getElementById('mod-' + m).classList.toggle('hidden', m !== mod);
-      });
-      document.querySelectorAll('.mod-btn').forEach(btn => {
-        btn.className = btn.dataset.mod === mod
-          ? 'mod-btn px-3.5 py-2 rounded-lg bg-lime text-obsidian'
-          : 'mod-btn px-3.5 py-2 rounded-lg bg-surface text-gray-300';
-      });
-    }
-
-    async function apiPost(payload, label = 'Saving to Google Sheet...') {
-      setLoading(true, label);
-      try {
-        const res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) });
-        return await res.json();
-      } finally {
-        setLoading(false);
+    try {
+      const res = await fetch(API_URL + '?action=sync&t=' + Date.now());
+      const data = await res.json();
+      if (data.ok) {
+        state.menu = data.menu;
+        state.orders = data.orders;
+        state.customers = data.customers;
+        state.stats = data.stats;
+        document.getElementById('syncStatus').textContent = '● Live Sync ' + new Date().toLocaleTimeString();
+        renderAll();
       }
+    } catch (e) {
+      document.getElementById('syncStatus').textContent = '⚠ Offline / Retry...';
     }
+  }
 
-    async function loadOrg(slug) {
-      setLoading(true, 'Loading Command Centre & Jira Board...');
-      try {
-        const res = await fetch(`${API_URL}?action=bootstrap&org=${encodeURIComponent(slug)}`);
-        const data = await res.json();
-        if (!data.ok) return showBanner(data.error, true);
-        currentData = data;
+  function renderAll() {
+    renderCategories();
+    renderMenu();
+    renderKDS();
+    renderInventory();
+    renderReports();
+  }
 
-        document.getElementById('authView').classList.add('hidden');
-        document.getElementById('crmView').classList.remove('hidden');
-        document.getElementById('subHeader').textContent = data.org.orgName;
+  function renderCategories() {
+    const cats = ['All', ...new Set(state.menu.map(m => m.category))];
+    document.getElementById('catBar').innerHTML = cats.map(c =>
+      `<button class="cat-btn ${state.activeCat === c ? 'active' : ''}" onclick="setCat('${c}')">${c}</button>`
+    ).join('');
+  }
 
-        const shareUrl = `${window.location.origin}${window.location.pathname}?org=${data.org.orgSlug}`;
-        document.getElementById('orgLinkDisplay').textContent = shareUrl;
-        document.getElementById('orgLinkDisplay').href = shareUrl;
-        document.getElementById('sheetLinkBtn').href = data.org.sheetUrl;
+  function setCat(c) { state.activeCat = c; renderCategories(); renderMenu(); }
 
-        document.getElementById('kProj').textContent = data.projects.length;
-        document.getElementById('kIss').textContent = data.issues.length;
-        document.getElementById('kKra').textContent = data.kras.length;
-        document.getElementById('kLead').textContent = data.leads.length;
-        document.getElementById('kTeam').textContent = data.users.length;
+  function renderMenu() {
+    const items = state.activeCat === 'All' ? state.menu : state.menu.filter(m => m.category === state.activeCat);
+    document.getElementById('menuGrid').innerHTML = items.map(m => {
+      const low = Number(m.stock) <= Number(m.low_stock_alert);
+      return `
+        <div class="menu-card ${low ? 'low-stock' : ''}" onclick="addToCart('${m.id}')">
+          <div class="menu-title">${m.name}</div>
+          <div class="menu-meta">
+            <span class="price">₹${m.price}</span>
+            <span class="stock-pill ${low ? 'low' : ''}">Qty: ${m.stock}</span>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
 
-        renderBoard(data.issues);
-        document.getElementById('updatesList').innerHTML = data.taskUpdates.slice(-8).reverse().map(u => `<div>• <b>${u.IssueID}</b>: ${u.Note} <span class="text-gray-500">(${u.Author})</span></div>`).join('');
-        document.getElementById('reviewsList').innerHTML = data.taskReviews.slice(-8).reverse().map(r => `<div>• <b>${r.IssueID}</b> [${r.Decision}]: ${r.Feedback}</div>`).join('');
-        document.getElementById('kraList').innerHTML = data.kras.map(k => `<div class="p-2.5 bg-obsidian rounded-lg"><div class="flex justify-between"><span>${k.Title}</span><span class="text-lime">${k.ProgressPct}%</span></div><div class="text-xs text-gray-500">${k.Owner}</div></div>`).join('');
-        document.getElementById('scoreList').innerHTML = data.scores.slice(-10).reverse().map(s => `<div class="flex justify-between bg-obsidian px-3 py-1.5 rounded"><span>${s.Member} — ${s.Reason}</span><span class="text-cyan font-bold">+${s.Points}</span></div>`).join('');
-        document.getElementById('leadsList').innerHTML = data.leads.map(l => `<div class="py-2 flex justify-between"><span><b>${l.Name}</b> (${l.Email || l.Phone})</span><span class="text-lime text-xs">${l.Stage}</span></div>`).join('');
-        document.getElementById('chatList').innerHTML = data.chats.slice(-20).map(c => `<div class="bg-obsidian p-2 rounded"><span class="text-lime font-semibold">${c.Author}:</span> ${c.Message}</div>`).join('');
-        document.getElementById('meetingList').innerHTML = data.meetings.map(m => `<div class="bg-obsidian p-2 rounded"><b>${m.Title}</b><div class="text-gray-400">${m.DateTime}</div></div>`).join('');
-        document.getElementById('teamList').innerHTML = data.users.map(u => `<div class="flex justify-between bg-obsidian px-3 py-1.5 rounded"><span>${u.Name || 'Invited'} (${u.Email})</span><span class="text-xs text-lime">${u.Role} · ${u.Status}</span></div>`).join('');
-        document.getElementById('auditList').innerHTML = data.auditLog.map(a => `<div class="text-gray-400">[${a.Action}] ${a.Actor} — ${a.Details}</div>`).join('');
-        renderPolls(data.polls);
+  function addToCart(id) {
+    const item = state.menu.find(m => String(m.id) === String(id));
+    if (!item || Number(item.stock) <= 0) return alert('Out of stock!');
+    const existing = state.cart.find(c => String(c.id) === String(id));
+    if (existing) existing.qty++;
+    else state.cart.push({ id: item.id, name: item.name, price: Number(item.price), qty: 1 });
+    renderCart();
+  }
 
-        document.getElementById('headerActions').innerHTML = `
-          <span class="text-xs text-gray-400">${session ? session.email : ''}</span>
-          <button onclick="localStorage.removeItem('openbox_crm_session');location.search=''" class="text-xs border border-gray-700 px-3 py-1.5 rounded-lg hover:border-lime">Logout</button>
-        `;
-      } finally {
-        setLoading(false);
+  function changeQty(id, delta) {
+    const idx = state.cart.findIndex(c => String(c.id) === String(id));
+    if (idx === -1) return;
+    state.cart[idx].qty += delta;
+    if (state.cart[idx].qty <= 0) state.cart.splice(idx, 1);
+    renderCart();
+  }
+
+  function renderCart() {
+    const el = document.getElementById('cartItems');
+    if (!state.cart.length) {
+      el.innerHTML = `<div style="color:var(--muted); text-align:center; padding:20px 0; font-size:0.85rem;">Tap menu items to build KOT</div>`;
+    } else {
+      el.innerHTML = state.cart.map(c => `
+        <div class="cart-item">
+          <div><div style="font-weight:600;">${c.name}</div><div style="color:var(--muted);font-size:0.75rem;">₹${c.price} × ${c.qty}</div></div>
+          <div class="qty-controls">
+            <button class="qty-btn" onclick="changeQty('${c.id}', -1)">-</button>
+            <span>${c.qty}</span>
+            <button class="qty-btn" onclick="changeQty('${c.id}', 1)">+</button>
+          </div>
+        </div>
+      `).join('');
+    }
+    const subtotal = state.cart.reduce((s, c) => s + c.price * c.qty, 0);
+    const discount = Number(document.getElementById('discountInput').value || 0);
+    const taxable = Math.max(0, subtotal - discount);
+    const tax = Math.round(taxable * 0.05 * 100) / 100;
+    const total = Math.round((taxable + tax) * 100) / 100;
+    document.getElementById('subVal').textContent = '₹' + subtotal;
+    document.getElementById('taxVal').textContent = '₹' + tax;
+    document.getElementById('grandVal').textContent = '₹' + total;
+  }
+
+  async function submitOrder() {
+    if (!state.cart.length) return alert('Cart is empty.');
+    const btn = document.getElementById('checkoutBtn');
+    btn.disabled = true; btn.textContent = 'Syncing KOT...';
+
+    const subtotal = state.cart.reduce((s, c) => s + c.price * c.qty, 0);
+    const discount = Number(document.getElementById('discountInput').value || 0);
+    const taxable = Math.max(0, subtotal - discount);
+    const tax = Math.round(taxable * 0.05 * 100) / 100;
+    const total = Math.round((taxable + tax) * 100) / 100;
+
+    try {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'create_order',
+          table_no: document.getElementById('tableNo').value,
+          order_type: document.getElementById('orderType').value,
+          payment_mode: document.getElementById('paymentMode').value,
+          customer_phone: document.getElementById('custPhone').value,
+          items: state.cart, subtotal, discount, tax, total
+        })
+      });
+      const data = await res.json();
+      if (data.ok) {
+        state.cart = [];
+        document.getElementById('discountInput').value = 0;
+        renderCart();
+        syncData();
+      } else {
+        alert('Error: ' + data.error);
       }
+    } catch (e) {
+      alert('Network error submitting order.');
+    } finally {
+      btn.disabled = false; btn.textContent = 'Punch Bill & Send KOT';
     }
+  }
 
-    function renderBoard(issues) {
-      const cols = ['To Do', 'In Progress', 'In Review', 'Done'];
-      document.getElementById('kanbanBoard').innerHTML = cols.map(col => {
-        const items = issues.filter(i => (i.Status || 'To Do') === col);
-        return `
-          <div class="bg-surface border border-gray-800 rounded-xl p-3 space-y-2.5">
-            <div class="flex justify-between items-center text-xs font-semibold text-gray-300">
-              <span>${col}</span><span class="px-2 py-0.5 rounded bg-obsidian">${items.length}</span>
-            </div>
-            ${items.map(i => `
-              <div class="bg-obsidian border border-gray-800 rounded-lg p-3 space-y-2">
-                <div class="flex justify-between text-[11px] text-gray-400">
-                  <span class="font-mono text-cyan">${i.ID} · ${i.ProjectKey}</span>
-                  <span>${i.Priority} · ${i.Points}pt</span>
-                </div>
-                <p class="text-sm font-medium">${i.Title}</p>
-                <div class="flex justify-between items-center text-[11px]">
-                  <span class="text-gray-500 truncate">${i.Assignee || 'Unassigned'}</span>
-                  <select onchange="moveIssue('${i.ID}', this.value)" class="bg-surface border border-gray-700 rounded px-1.5 py-0.5 text-gray-200">
-                    ${cols.map(c => `<option ${c === col ? 'selected' : ''}>${c}</option>`).join('')}
-                  </select>
-                </div>
-              </div>
-            `).join('')}
+  function renderKDS() {
+    document.getElementById('kotGrid').innerHTML = state.orders.map(o => {
+      let items = [];
+      try { items = JSON.parse(o.items_json); } catch (_) {}
+      return `
+        <div class="kot-card">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong>${o.order_id} • ${o.table_no}</strong>
+            <span class="badge ${o.status}">${o.status}</span>
           </div>
-        `;
-      }).join('');
-    }
-
-    function renderPolls(polls) {
-      document.getElementById('pollList').innerHTML = polls.map(p => {
-        const opts = JSON.parse(p.OptionsJSON || '[]');
-        const votes = JSON.parse(p.VotesJSON || '[]');
-        return `
-          <div class="bg-obsidian p-2.5 rounded-lg space-y-1.5">
-            <p class="font-semibold">${p.Question}</p>
-            ${opts.map((o, idx) => `<button onclick="votePoll('${p.ID}', ${idx})" class="w-full flex justify-between px-2 py-1 rounded bg-surface hover:border-lime border border-gray-800"><span>${o}</span><span class="text-lime">${votes[idx] || 0}</span></button>`).join('')}
+          <div style="font-size:0.78rem; color:var(--muted);">${o.order_type} • ${o.payment_mode} • ₹${o.total}</div>
+          <div style="font-size:0.84rem;">${items.map(i => `${i.qty}× ${i.name}`).join('<br/>')}</div>
+          <div class="row">
+            ${o.status === 'PENDING' ? `<button class="btn-cyan" onclick="updateStatus('${o.order_id}','PREPARING')">Start Prep</button>` : ''}
+            ${o.status !== 'READY' ? `<button class="btn-cyan" style="background:var(--lime)" onclick="updateStatus('${o.order_id}','READY')">Mark Ready</button>` : ''}
           </div>
-        `;
-      }).join('');
-    }
+        </div>
+      `;
+    }).join('');
+  }
 
-    const activeSlug = () => (session && session.orgSlug) || urlOrg;
-    const actor = () => (session && session.email) || 'Member';
+  async function updateStatus(order_id, status) {
+    await fetch(API_URL, { method: 'POST', body: JSON.stringify({ action: 'update_status', order_id, status }) });
+    syncData();
+  }
 
-    async function moveIssue(issueId, status) {
-      await apiPost({ action: 'update_issue_status', orgSlug: activeSlug(), issueId, status, actor: actor() }, 'Moving issue...');
-      loadOrg(activeSlug());
-    }
+  function renderInventory() {
+    document.getElementById('invTable').innerHTML = state.menu.map(m => {
+      const low = Number(m.stock) <= Number(m.low_stock_alert);
+      return `
+        <tr>
+          <td>${m.id}</td><td>${m.name}</td><td>${m.category}</td><td>₹${m.price}</td><td>${m.stock}</td>
+          <td><span class="stock-pill ${low ? 'low' : ''}">${low ? 'LOW STOCK' : 'OK'}</span></td>
+          <td><button class="btn-cyan" onclick="restock('${m.id}')">+10 Restock</button></td>
+        </tr>
+      `;
+    }).join('');
+  }
 
-    async function votePoll(pollId, optionIndex) {
-      await apiPost({ action: 'vote_poll', orgSlug: activeSlug(), pollId, optionIndex, voter: actor() }, 'Recording vote...');
-      loadOrg(activeSlug());
-    }
+  async function restock(id) {
+    await fetch(API_URL, { method: 'POST', body: JSON.stringify({ action: 'restock_item', id, add_qty: 10 }) });
+    syncData();
+  }
 
-    // Auth listeners
-    document.getElementById('createOrgForm').onsubmit = async (e) => {
-      e.preventDefault();
-      const fd = new FormData(e.target);
-      const data = await apiPost({ action: 'create_org', ...Object.fromEntries(fd) }, 'Provisioning Org Sheet & Jira tabs...');
-      if (!data.ok) return showBanner(data.error, true);
-      session = { orgSlug: data.orgSlug, email: data.user.email, role: 'Admin' };
-      localStorage.setItem('openbox_crm_session', JSON.stringify(session));
-      window.location.search = `?org=${encodeURIComponent(data.orgSlug)}`;
-    };
+  function renderReports() {
+    document.getElementById('kpiSales').textContent = '₹' + state.stats.todaySales;
+    document.getElementById('kpiOrders').textContent = state.stats.todayCount;
+    document.getElementById('kpiKot').textContent = state.stats.activeKOT;
+    document.getElementById('kpiLow').textContent = state.stats.lowStockCount;
+    document.getElementById('crmTable').innerHTML = state.customers.map(c =>
+      `<tr><td>${c.phone}</td><td>${c.name}</td><td>${c.visits}</td><td>₹${c.total_spent}</td></tr>`
+    ).join('');
+  }
 
-    document.getElementById('loginForm').onsubmit = async (e) => {
-      e.preventDefault();
-      const data = await apiPost({ action: 'login', ...Object.fromEntries(new FormData(e.target)) }, 'Verifying credentials...');
-      if (!data.ok) return showBanner(data.error, true);
-      session = { orgSlug: data.org.orgSlug, email: data.user.email, role: data.user.role };
-      localStorage.setItem('openbox_crm_session', JSON.stringify(session));
-      window.location.search = `?org=${encodeURIComponent(data.org.orgSlug)}`;
-    };
-
-    document.getElementById('joinForm').onsubmit = async (e) => {
-      e.preventDefault();
-      const data = await apiPost({ action: 'register_member', ...Object.fromEntries(new FormData(e.target)) }, 'Registering account...');
-      if (!data.ok) return showBanner(data.error, true);
-      session = { orgSlug: data.org.orgSlug, email: data.user.email, role: data.user.role };
-      localStorage.setItem('openbox_crm_session', JSON.stringify(session));
-      window.location.search = `?org=${encodeURIComponent(data.org.orgSlug)}`;
-    };
-
-    // Action form helper
-    const bindForm = (id, action, extra = {}) => {
-      document.getElementById(id).onsubmit = async (e) => {
-        e.preventDefault();
-        const fd = Object.fromEntries(new FormData(e.target));
-        const res = await apiPost({ action, orgSlug: activeSlug(), actor: actor(), ...extra, ...fd });
-        if (!res.ok) return showBanner(res.error, true);
-        e.target.reset();
-        loadOrg(activeSlug());
-      };
-    };
-
-    bindForm('createProjectForm', 'create_project');
-    bindForm('createIssueForm', 'create_issue');
-    bindForm('updateForm', 'add_issue_update', { author: actor() });
-    bindForm('reviewForm', 'add_review', { reviewer: actor() });
-    bindForm('kraForm', 'add_kra');
-    bindForm('scoreForm', 'add_score');
-    bindForm('leadForm', 'add_lead');
-    bindForm('chatForm', 'post_chat', { author: actor() });
-    bindForm('pollForm', 'create_poll', { createdBy: actor() });
-    bindForm('meetingForm', 'add_meeting', { host: actor() });
-
-    document.getElementById('inviteForm').onsubmit = async (e) => {
-      e.preventDefault();
-      const fd = Object.fromEntries(new FormData(e.target));
-      const res = await apiPost({ action: 'invite_user', orgSlug: activeSlug(), invitedBy: actor(), ...fd });
-      if (!res.ok) return showBanner(res.error, true);
-      const link = `${window.location.origin}${window.location.pathname}?org=${encodeURIComponent(activeSlug())}&invite=${encodeURIComponent(res.invitedEmail)}`;
-      const box = document.getElementById('inviteLinkBox');
-      box.textContent = link;
-      box.classList.remove('hidden');
-      e.target.reset();
-      loadOrg(activeSlug());
-    };
-
-    if (urlOrg) {
-      document.getElementById('loginOrgSlug').value = urlOrg;
-      document.getElementById('joinOrgSlug').value = urlOrg;
-    }
-    if (urlInvite) {
-      document.getElementById('joinEmail').value = urlInvite;
-      switchAuthTab('join');
-    }
-    if (session && (!urlOrg || session.orgSlug === urlOrg)) {
-      loadOrg(session.orgSlug);
-    }
-  </script>
+  // Initial sync + real-time polling every 5 seconds
+  syncData();
+  setInterval(syncData, 5000);
+</script>
 </body>
 </html>
